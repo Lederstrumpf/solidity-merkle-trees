@@ -112,8 +112,24 @@ contract MerkleMountainRangeTest is Test {
             hash: 0xb870f0ca830d738b546237c54a050b892a1657766fae0786a412632ef318a99d
         });
 
+        assertFalse(this.VerifyProof(root, proof, leaves, 1));
+    }
+
+    function testCalculateRootRejectsUnconsumedLeafForSingleLeafMmr() public {
+        bytes32 root = 0x466dddba7e9a84a0f2632b59be71b8bd489e3334a1314a61253f8b827c9d3a36;
+
+        bytes32[] memory proof = new bytes32[](1);
+        proof[0] = root;
+
+        MmrLeaf[] memory leaves = new MmrLeaf[](1);
+        leaves[0] = MmrLeaf({
+            k_index: 0,
+            leaf_index: 1,
+            hash: 0xb870f0ca830d738b546237c54a050b892a1657766fae0786a412632ef318a99d
+        });
+
         vm.expectRevert(MerkleMountainRange.UnconsumedLeaves.selector);
-        this.VerifyProof(root, proof, leaves, 1);
+        this.CalculateRoot(proof, leaves, 1);
     }
 
     function leavesForPeak(

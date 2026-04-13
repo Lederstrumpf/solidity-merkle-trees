@@ -27,7 +27,14 @@ library MerkleMountainRange {
         MmrLeaf[] memory leaves,
         uint256 mmrSize
     ) internal pure returns (bool) {
-        return root == CalculateRoot(proof, leaves, mmrSize);
+        (bytes32 calculatedRoot, bool consumed) = tryCalculateRoot(
+            proof,
+            leaves,
+            mmrSize
+        );
+        if (!consumed) return false;
+
+        return root == calculatedRoot;
     }
 
     /// @notice Calculate merkle root
@@ -41,9 +48,24 @@ library MerkleMountainRange {
         MmrLeaf[] memory leaves,
         uint256 leafCount
     ) internal pure returns (bytes32) {
+        (bytes32 calculatedRoot, bool consumed) = tryCalculateRoot(
+            proof,
+            leaves,
+            leafCount
+        );
+        if (!consumed) revert UnconsumedLeaves();
+
+        return calculatedRoot;
+    }
+
+    function tryCalculateRoot(
+        bytes32[] memory proof,
+        MmrLeaf[] memory leaves,
+        uint256 leafCount
+    ) internal pure returns (bytes32, bool) {
         // special handle the only 1 leaf MMR
         if (leafCount == 1 && leaves.length == 1 && leaves[0].leaf_index == 0) {
-            return leaves[0].hash;
+            return (leaves[0].hash, true);
         }
 
         uint256[] memory subtrees = subtreeHeights(leafCount);
@@ -84,7 +106,7 @@ library MerkleMountainRange {
             }
         }
 
-        if (leaves.length != 0) revert UnconsumedLeaves();
+        if (leaves.length != 0) return (bytes32(0), false);
 
         unchecked {
             peakRoots.offset--;
@@ -101,7 +123,7 @@ library MerkleMountainRange {
             );
         }
 
-        return peakRoots.data[0];
+        return (peakRoots.data[0], true);
     }
 
     function subtreeHeights(
