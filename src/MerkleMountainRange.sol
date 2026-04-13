@@ -13,8 +13,6 @@ import "./MerkleMultiProof.sol";
  * @dev refer to research for more info. https://research.polytope.technology/merkle-mountain-range-multi-proofs
  */
 library MerkleMountainRange {
-    error UnconsumedLeaves();
-
     /// @notice Verify that merkle proof is accurate
     /// @notice This calls CalculateRoot(...) under the hood
     /// @param root hash of the Merkle's root node
@@ -27,14 +25,12 @@ library MerkleMountainRange {
         MmrLeaf[] memory leaves,
         uint256 mmrSize
     ) internal pure returns (bool) {
-        (bytes32 calculatedRoot, bool consumed) = tryCalculateRoot(
+        (bytes32 calculatedRoot, bool complete) = CalculateRoot(
             proof,
             leaves,
             mmrSize
         );
-        if (!consumed) return false;
-
-        return root == calculatedRoot;
+        return complete && root == calculatedRoot;
     }
 
     /// @notice Calculate merkle root
@@ -43,29 +39,15 @@ library MerkleMountainRange {
     /// @param leaves a list of mmr leaves to prove
     /// @param leafCount the size of the merkle tree
     /// @return bytes32 hash of the computed root node
+    /// @return bool whether all supplied leaves and proof data were consumed
     function CalculateRoot(
-        bytes32[] memory proof,
-        MmrLeaf[] memory leaves,
-        uint256 leafCount
-    ) internal pure returns (bytes32) {
-        (bytes32 calculatedRoot, bool consumed) = tryCalculateRoot(
-            proof,
-            leaves,
-            leafCount
-        );
-        if (!consumed) revert UnconsumedLeaves();
-
-        return calculatedRoot;
-    }
-
-    function tryCalculateRoot(
         bytes32[] memory proof,
         MmrLeaf[] memory leaves,
         uint256 leafCount
     ) internal pure returns (bytes32, bool) {
         // special handle the only 1 leaf MMR
         if (leafCount == 1 && leaves.length == 1 && leaves[0].leaf_index == 0) {
-            return (leaves[0].hash, true);
+            return (leaves[0].hash, proof.length == 0);
         }
 
         uint256[] memory subtrees = subtreeHeights(leafCount);
@@ -106,7 +88,10 @@ library MerkleMountainRange {
             }
         }
 
-        if (leaves.length != 0) return (bytes32(0), false);
+        bool complete = leaves.length == 0 &&
+            proofIter.data.length == proofIter.offset;
+
+        if (peakRoots.offset == 0) return (bytes32(0), false);
 
         unchecked {
             peakRoots.offset--;
@@ -123,7 +108,7 @@ library MerkleMountainRange {
             );
         }
 
-        return (peakRoots.data[0], true);
+        return (peakRoots.data[0], complete);
     }
 
     function subtreeHeights(

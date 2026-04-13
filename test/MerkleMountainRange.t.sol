@@ -84,9 +84,10 @@ contract MerkleMountainRangeTest is Test {
         );
 
         // Check for calculated vs expected root.
-        bytes32 root = CalculateRoot(proof, leaves, leafCount);
+        (bytes32 root, bool complete) = CalculateRoot(proof, leaves, leafCount);
         console.logBytes32(root);
         bytes32 expectedRoot = 0x5aac4bad5c6a9014429b7e19ec0e5cd059d28d697c9cdd3f71e78cb6bfbd2600;
+        assertTrue(complete);
         assertEq(root, expectedRoot);
 
         // Verify the proof
@@ -112,24 +113,39 @@ contract MerkleMountainRangeTest is Test {
             hash: 0xb870f0ca830d738b546237c54a050b892a1657766fae0786a412632ef318a99d
         });
 
+        (bytes32 calculatedRoot, bool complete) = CalculateRoot(
+            proof,
+            leaves,
+            1
+        );
+        assertEq(calculatedRoot, root);
+        assertFalse(complete);
+
         assertFalse(this.VerifyProof(root, proof, leaves, 1));
     }
 
-    function testCalculateRootRejectsUnconsumedLeafForSingleLeafMmr() public {
+    function testRejectsUnconsumedProofItemsForSingleLeafMmr() public {
         bytes32 root = 0x466dddba7e9a84a0f2632b59be71b8bd489e3334a1314a61253f8b827c9d3a36;
 
         bytes32[] memory proof = new bytes32[](1);
-        proof[0] = root;
+        proof[0] = 0xb870f0ca830d738b546237c54a050b892a1657766fae0786a412632ef318a99d;
 
         MmrLeaf[] memory leaves = new MmrLeaf[](1);
         leaves[0] = MmrLeaf({
             k_index: 0,
-            leaf_index: 1,
-            hash: 0xb870f0ca830d738b546237c54a050b892a1657766fae0786a412632ef318a99d
+            leaf_index: 0,
+            hash: root
         });
 
-        vm.expectRevert(MerkleMountainRange.UnconsumedLeaves.selector);
-        this.CalculateRoot(proof, leaves, 1);
+        (bytes32 calculatedRoot, bool complete) = CalculateRoot(
+            proof,
+            leaves,
+            1
+        );
+        assertEq(calculatedRoot, root);
+        assertFalse(complete);
+
+        assertFalse(this.VerifyProof(root, proof, leaves, 1));
     }
 
     function leavesForPeak(
@@ -162,7 +178,7 @@ contract MerkleMountainRangeTest is Test {
         bytes32[] memory proof,
         MmrLeaf[] memory leaves,
         uint256 leafCount
-    ) public pure returns (bytes32) {
+    ) public pure returns (bytes32, bool) {
         return MerkleMountainRange.CalculateRoot(proof, leaves, leafCount);
     }
 
