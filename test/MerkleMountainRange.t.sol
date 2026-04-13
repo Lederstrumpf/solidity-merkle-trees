@@ -112,7 +112,8 @@ contract MerkleMountainRangeTest is Test {
             hash: 0xb870f0ca830d738b546237c54a050b892a1657766fae0786a412632ef318a99d
         });
 
-        assertTrue(this.VerifyProof(root, proof, leaves, 1));
+        vm.expectRevert(MerkleMountainRange.UnconsumedLeaves.selector);
+        this.VerifyProof(root, proof, leaves, 1);
     }
 
     function leavesForPeak(

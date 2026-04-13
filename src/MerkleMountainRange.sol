@@ -13,6 +13,8 @@ import "./MerkleMultiProof.sol";
  * @dev refer to research for more info. https://research.polytope.technology/merkle-mountain-range-multi-proofs
  */
 library MerkleMountainRange {
+    error UnconsumedLeaves();
+
     /// @notice Verify that merkle proof is accurate
     /// @notice This calls CalculateRoot(...) under the hood
     /// @param root hash of the Merkle's root node
@@ -81,6 +83,8 @@ library MerkleMountainRange {
                 ++p;
             }
         }
+
+        if (leaves.length != 0) revert UnconsumedLeaves();
 
         unchecked {
             peakRoots.offset--;
